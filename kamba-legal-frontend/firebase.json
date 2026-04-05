@@ -1,7 +1,6 @@
 {
   "hosting": {
-    "site": "kambalegal", 
-    "public": "dist",  
+    "public": "dist",
     "ignore": [
       "firebase.json",
       "**/.*",

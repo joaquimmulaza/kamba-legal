@@ -13,14 +13,14 @@ import { ChatInput } from '../components/ChatInput';
 
 const ChatPage = () => {
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'assistant', content: 'Olá! Como posso ajudar sobre o Bilhete de Identidade?' }
+    { role: 'assistant', content: 'Olá! Como posso ajudar?' }
   ]);
 
   const { mutate: sendMessage, isPending } = useMutation({
     mutationFn: async (content: string) => {
       // A chamada à API real acontecerá aqui.
       // Por agora, vamos simular uma resposta do backend.
-    const response = await axios.post('https://kamba-legal-backend-service-160729474552.us-central1.run.app/chat', { prompt: content });
+    const response = await axios.post('https://kamba-legal-backend-service-905657733997.us-central1.run.app/chat', { prompt: content });
       return response.data;
     },
     onSuccess: (data) => {

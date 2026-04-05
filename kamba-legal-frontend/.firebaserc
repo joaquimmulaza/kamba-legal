@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "gen-lang-client-0818742815"
-  }
+    "default": "kamba-legal-v2"
+  },
+  "targets": {},
+  "etags": {}
 }
