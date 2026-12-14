@@ -231,6 +231,17 @@ npm test
 
 ---
 
+## Integração contínua
+
+O GitHub Actions (`.github/workflows/ci.yml`) corre em cada PR e em cada push para `main`:
+
+- **Backend:** `pytest` e `pip-audit`.
+- **Frontend:** `npm run lint`, `npm test`, `npm run build` e `npm audit` (dependências de produção).
+
+O deploy continua manual (ver abaixo).
+
+---
+
 ## Deploy
 
 ### Backend — Google Cloud Run
