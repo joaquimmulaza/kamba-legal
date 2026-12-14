@@ -1,24 +1,25 @@
-# Usa uma imagem oficial Python como base
+# Imagem oficial Python, a mesma versão usada no CI
 FROM python:3.11-slim
-# Define o diretório de trabalho dentro do container
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PORT=8080
+
 WORKDIR /app
 
-# Define a variável de ambiente PORT (necessária para Cloud Run)
-# Define um valor padrão (8080), mas Cloud Run vai sobrescrever isto.
-ENV PORT 8080
+# Dependências primeiro, para o Docker reaproveitar esta camada
+COPY requirements.txt .
+RUN pip install -r requirements.txt
 
-# Copia o ficheiro de dependências
-COPY requirements.txt requirements.txt
+# Utilizador sem privilégios: se alguém explorar a app, não é root no contentor
+RUN useradd --create-home --uid 10001 app
+COPY --chown=app:app . .
+USER app
 
-# Instala as dependências
-RUN pip install --no-cache-dir -r requirements.txt
+EXPOSE 8080
 
-# Copia o resto do código da aplicação para o diretório de trabalho
-COPY . .
-
-# Expõe a porta que a aplicação vai escutar (usando a variável de ambiente)
-EXPOSE $PORT
-
-# Comando para correr a aplicação quando o container iniciar
-# Usa a variável de ambiente $PORT para definir a porta do Uvicorn
-CMD uvicorn main:app --host 0.0.0.0 --port $PORT
+# Forma "exec": o uvicorn recebe o SIGTERM do Cloud Run e fecha os pedidos com calma.
+# O Cloud Run define PORT; sh -c só serve para ler essa variável.
+CMD ["sh", "-c", "exec uvicorn main:app --host 0.0.0.0 --port ${PORT} --no-server-header"]
