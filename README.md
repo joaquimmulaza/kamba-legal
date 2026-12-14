@@ -164,7 +164,19 @@ npm install
 # Obrigatório: Chave de API do Google Gemini
 # Obter em: https://aistudio.google.com/app/apikey
 GEMINI_API_KEY="a-sua-chave-aqui"
+
+# Opcionais (valores por omissão entre parênteses)
+# Sites que podem chamar a API, separados por vírgulas
+# (https://kamba-legal-v2.web.app, https://kamba-legal-v2.firebaseapp.com, http://localhost:5173)
+ALLOWED_ORIGINS="https://kamba-legal-v2.web.app,http://localhost:5173"
+# Tamanho máximo de uma pergunta, em caracteres (2000)
+MAX_PROMPT_CHARS=2000
+# Perguntas permitidas por IP em cada janela (20 em 600 segundos)
+RATE_LIMIT_REQUESTS=20
+RATE_LIMIT_WINDOW_SECONDS=600
 ```
+
+> O limite por IP é guardado em memória, por isso vale por instância do Cloud Run. Para controlar o custo total, limite também o número máximo de instâncias (`--max-instances`).
 
 > ⚠️ **Nunca commite o ficheiro `.env` com a chave real para o repositório.** O `.gitignore` já está configurado para o excluir.
 
@@ -185,6 +197,16 @@ uvicorn main:app --reload --port 8080
 
 A API ficará disponível em `http://localhost:8080`.  
 A documentação interactiva (Swagger UI) estará em `http://localhost:8080/docs`.
+
+### Testes do backend
+
+```bash
+# Dentro de kamba-legal-backend/ com o venv activado
+pip install -r requirements-dev.txt
+pytest
+```
+
+Os testes simulam o Gemini, por isso não gastam a chave nem precisam de internet.
 
 ### Frontend
 
@@ -289,6 +311,10 @@ Envia uma pergunta ao assistente de IA.
   "response": "Para tirar a carta de condução em Angola, siga estes passos:\n\n1. ..."
 }
 ```
+
+**Response (422):** pergunta vazia ou com mais de 2000 caracteres.
+
+**Response (429):** demasiadas perguntas do mesmo IP; o cabeçalho `Retry-After` diz quantos segundos esperar.
 
 **Response (500):**
 ```json
