@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -7,15 +8,21 @@ import main
 from rate_limit import RateLimiter
 
 
+def fake_gemini(monkeypatch, generate):
+    """Substitui o cliente do Gemini por um falso com a mesma forma."""
+    fake = SimpleNamespace(aio=SimpleNamespace(models=SimpleNamespace(generate_content=generate)))
+    monkeypatch.setattr(main, "client", fake)
+
+
 @pytest.fixture
 def client(monkeypatch):
     calls = []
 
-    async def fake_generate(prompt):
-        calls.append(prompt)
-        return SimpleNamespace(text="  1. Vá ao posto de identificação.\n2. Leve a cédula.  ")
+    async def fake_generate(**kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(text="  1. Vá ao posto de identificação.\n2. Leve a cédula.  ", candidates=[])
 
-    monkeypatch.setattr(main.model, "generate_content_async", fake_generate)
+    fake_gemini(monkeypatch, fake_generate)
     monkeypatch.setattr(main, "rate_limiter", RateLimiter(max_requests=100, window_seconds=60))
     c = TestClient(main.app)
     c.calls = calls
@@ -30,7 +37,13 @@ def test_chat_devolve_a_resposta_do_gemini(client):
     r = client.post("/chat", json={"prompt": "  Como tirar o BI?  "})
     assert r.status_code == 200
     assert r.json() == {"response": "1. Vá ao posto de identificação.\n2. Leve a cédula."}
-    assert "Pergunta: Como tirar o BI?" in client.calls[0]
+    call = client.calls[0]
+    # A pergunta vai sozinha; as regras vão como instrução de sistema.
+    assert call["contents"] == "Como tirar o BI?"
+    assert call["model"] == main.GEMINI_MODEL
+    assert "Angola" in call["config"].system_instruction
+    assert "Nunca inventes" in call["config"].system_instruction
+    assert call["config"].max_output_tokens == main.MAX_OUTPUT_TOKENS
 
 
 @pytest.mark.parametrize("prompt", ["", "   ", "x" * (main.MAX_PROMPT_CHARS + 1)])
@@ -46,20 +59,29 @@ def test_chat_aceita_pergunta_no_tamanho_maximo(client):
 
 
 def test_chat_devolve_500_sem_detalhes_quando_o_gemini_falha(client, monkeypatch):
-    async def boom(prompt):
+    async def boom(**kwargs):
         raise RuntimeError("API key not valid: segredo")
 
-    monkeypatch.setattr(main.model, "generate_content_async", boom)
+    fake_gemini(monkeypatch, boom)
     r = client.post("/chat", json={"prompt": "Olá"})
     assert r.status_code == 500
     assert r.json() == {"detail": "Erro ao processar a sua pergunta."}
 
 
 def test_chat_devolve_500_quando_a_resposta_vem_vazia(client, monkeypatch):
-    async def vazio(prompt):
-        return SimpleNamespace(text="   ")
+    async def vazio(**kwargs):
+        return SimpleNamespace(text=None, candidates=[SimpleNamespace(finish_reason="SAFETY")])
 
-    monkeypatch.setattr(main.model, "generate_content_async", vazio)
+    fake_gemini(monkeypatch, vazio)
+    assert client.post("/chat", json={"prompt": "Olá"}).status_code == 500
+
+
+def test_chat_devolve_500_quando_o_gemini_demora_demais(client, monkeypatch):
+    async def lento(**kwargs):
+        await asyncio.sleep(1)
+
+    fake_gemini(monkeypatch, lento)
+    monkeypatch.setattr(main, "GEMINI_TIMEOUT_SECONDS", 0.05)
     assert client.post("/chat", json={"prompt": "Olá"}).status_code == 500
 
 

@@ -67,7 +67,7 @@ kamba-legal/
 │           FastAPI + Uvicorn + Python 3.11               │
 │    (kamba-legal-backend-service.us-central1.run.app)    │
 └──────────────────────┬──────────────────────────────────┘
-                       │ google-generativeai SDK
+                       │ google-genai SDK
 ┌──────────────────────▼──────────────────────────────────┐
 │           Google Gemini AI                              │
 │           (gemini-2.5-flash-lite)                       │
@@ -84,7 +84,7 @@ kamba-legal/
 | Python | 3.11 | Linguagem principal |
 | FastAPI | latest | Framework web assíncrono |
 | Uvicorn | latest | Servidor ASGI |
-| google-generativeai | latest | SDK para Gemini AI |
+| google-genai | 3.x | SDK oficial para Gemini AI |
 | python-dotenv | latest | Gestão de variáveis de ambiente |
 | Docker | — | Containerização para Cloud Run |
 
@@ -168,6 +168,12 @@ GEMINI_API_KEY="a-sua-chave-aqui"
 # Sites que podem chamar a API, separados por vírgulas
 # (https://kamba-legal-v2.web.app, https://kamba-legal-v2.firebaseapp.com, http://localhost:5173)
 ALLOWED_ORIGINS="https://kamba-legal-v2.web.app,http://localhost:5173"
+# Modelo do Gemini (gemini-2.5-flash-lite)
+GEMINI_MODEL=gemini-2.5-flash-lite
+# Segundos à espera do Gemini antes de desistir (45)
+GEMINI_TIMEOUT_SECONDS=45
+# Tamanho máximo da resposta, em tokens (2048)
+MAX_OUTPUT_TOKENS=2048
 # Tamanho máximo de uma pergunta, em caracteres (2000)
 MAX_PROMPT_CHARS=2000
 # Perguntas permitidas por IP em cada janela (20 em 600 segundos)
