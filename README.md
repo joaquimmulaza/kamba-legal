@@ -98,10 +98,9 @@ kamba-legal/
 | shadcn/ui (Radix UI) | latest | Componentes de UI acessíveis |
 | TanStack Query | v5 | Gestão de estado assíncrono e cache |
 | Axios | v1 | Cliente HTTP |
-| Framer Motion | v12 | Animações |
+| react-markdown | v10 | Mostrar as respostas (listas, negrito) |
+| Vitest | v5 | Testes |
 | Lucide React | latest | Ícones |
-| React Router DOM | v7 | Roteamento (preparado para expansão) |
-| React Hook Form | v7 | Gestão de formulários |
 | Firebase Hosting | — | Hosting do frontend |
 
 ---
@@ -180,9 +179,14 @@ RATE_LIMIT_WINDOW_SECONDS=600
 
 > ⚠️ **Nunca commite o ficheiro `.env` com a chave real para o repositório.** O `.gitignore` já está configurado para o excluir.
 
-### Frontend
+### Frontend — `kamba-legal-frontend/.env`
 
-O URL do backend está configurado directamente no componente `ChatPage.tsx`. Para desenvolvimento local, altere a constante para apontar para `http://localhost:8080`.
+```env
+# Opcional: endereço da API. Sem esta variável, usa a API de produção.
+VITE_API_URL=http://localhost:8080
+```
+
+Há um exemplo em `kamba-legal-frontend/.env.example`.
 
 ---
 
@@ -217,11 +221,13 @@ npm run dev
 
 O frontend ficará disponível em `http://localhost:5173`.
 
-> **Nota:** Para testar localmente com o backend local, edite a URL em `src/pages/ChatPage.tsx`:
-> ```typescript
-> // Linha 23 — altere para:
-> const response = await axios.post('http://localhost:8080/chat', { prompt: content });
-> ```
+> **Nota:** para usar o backend local, crie `kamba-legal-frontend/.env` com `VITE_API_URL=http://localhost:8080` e reinicie o `npm run dev`.
+
+Testes do frontend (Vitest + Testing Library):
+
+```bash
+npm test
+```
 
 ---
 
@@ -351,11 +357,11 @@ kamba-legal/
     │   │   ├── ChatInput.tsx    # Campo de input e botão de envio
     │   │   └── ui/              # Componentes shadcn/ui (Card, Button, Input…)
     │   └── lib/
+    │       ├── api.ts           # Chamada à API e mensagens de erro
     │       └── utils.ts         # Utilitário `cn()` para merge de classes
     ├── index.html
     ├── package.json
     ├── vite.config.ts
-    ├── tailwind.config.js
     ├── tsconfig.json
     ├── firebase.json            # Configuração do Firebase Hosting
     └── .firebaserc              # Projecto Firebase: kamba-legal-v2

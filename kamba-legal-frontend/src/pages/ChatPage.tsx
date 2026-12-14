@@ -1,6 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import axios from 'axios';
 import {
   Card,
   CardContent,
@@ -10,59 +9,45 @@ import {
 } from '../components/ui/card';
 import { ChatMessages, type Message } from '../components/ChatMessages';
 import { ChatInput } from '../components/ChatInput';
+import { askQuestion, errorMessage } from '../lib/api';
 
 const ChatPage = () => {
+  const nextId = useRef(1);
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'assistant', content: 'Olá! Como posso ajudar?' }
+    { id: 0, role: 'assistant', content: 'Olá! Como posso ajudar?' }
   ]);
 
-  const { mutate: sendMessage, isPending } = useMutation({
-    mutationFn: async (content: string) => {
-      // A chamada à API real acontecerá aqui.
-      // Por agora, vamos simular uma resposta do backend.
-    const response = await axios.post('https://kamba-legal-backend-service-905657733997.us-central1.run.app/chat', { prompt: content });
-      return response.data;
-    },
-    onSuccess: (data) => {
-      // Quando a API responder com sucesso, adicionamos a resposta da IA.
-      const assistantMessage: Message = { role: 'assistant', content: data.response };
+  // Substitui a mensagem "A pensar..." pela resposta ou pelo erro.
+  const replacePending = (content: string) => {
+    setMessages(current =>
+      current.map(msg => (msg.pending ? { ...msg, content, pending: false } : msg))
+    );
+  };
 
-      // Substitui a mensagem "a pensar..." pela resposta real.
-      setMessages(currentMessages => {
-        const newMessages = [...currentMessages];
-        newMessages[newMessages.length - 1] = assistantMessage;
-        return newMessages;
-      });
-    },
+  const { mutate: sendMessage, isPending } = useMutation({
+    mutationFn: askQuestion,
+    onSuccess: (answer) => replacePending(answer),
     onError: (error) => {
-      // Em caso de erro, informa o utilizador.
       console.error("Erro ao contactar a API:", error);
-      const errorMessage: Message = { role: 'assistant', content: 'Desculpe, ocorreu um erro. Tente novamente mais tarde.' };
-      setMessages(currentMessages => {
-        const newMessages = [...currentMessages];
-        newMessages[newMessages.length - 1] = errorMessage;
-        return newMessages;
-      });
-    }
+      replacePending(errorMessage(error));
+    },
   });
 
   const handleSendMessage = (content: string) => {
-    const userMessage: Message = { role: 'user', content };
-    const thinkingMessage: Message = { role: 'assistant', content: 'A pensar...' };
+    const userMessage: Message = { id: nextId.current++, role: 'user', content };
+    const thinkingMessage: Message = { id: nextId.current++, role: 'assistant', content: 'A pensar...', pending: true };
 
-    // Adiciona a mensagem do user e a mensagem de "a pensar..."
-    setMessages(currentMessages => [...currentMessages, userMessage, thinkingMessage]);
-    // Chama a mutação para enviar a mensagem para o backend
+    setMessages(current => [...current, userMessage, thinkingMessage]);
     sendMessage(content);
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100 dark:bg-gray-900">
-      <Card className="w-[440px] h-[700px] grid grid-rows-[auto,1fr,auto]">
+    <div className="flex min-h-dvh items-center justify-center bg-gray-100 sm:p-4 dark:bg-gray-900">
+      <Card className="grid h-dvh w-full grid-rows-[auto_minmax(0,1fr)_auto] rounded-none sm:h-[700px] sm:max-h-[calc(100dvh-2rem)] sm:w-[440px] sm:rounded-lg">
         <CardHeader>
           <CardTitle>Kamba Legal AI</CardTitle>
         </CardHeader>
-        <CardContent className="overflow-y-auto">
+        <CardContent className="min-h-0 overflow-y-auto p-0">
           <ChatMessages messages={messages} />
         </CardContent>
         <CardFooter>

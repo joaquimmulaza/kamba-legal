@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Cache de deploy do Firebase
+.firebase/
+
+# Variáveis locais
+.env
+.env.*
+!.env.example
