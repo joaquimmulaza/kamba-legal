@@ -112,3 +112,17 @@ def test_cors_so_aceita_os_sites_do_kamba_legal(client):
     assert "access-control-allow-credentials" not in bom.headers
     mau = client.options("/chat", headers={"Origin": "https://site-estranho.example", **preflight})
     assert "access-control-allow-origin" not in mau.headers
+
+
+@pytest.mark.parametrize(
+    "origin, allowed",
+    [
+        ("https://kamba-legal-v2--teste-ab12cd34.web.app", True),
+        ("https://kamba-legal-v2--x.web.app.site-estranho.example", False),
+        ("https://outro-projeto--teste.web.app", False),
+    ],
+)
+def test_cors_aceita_so_canais_de_previsualizacao_do_projeto(client, origin, allowed):
+    preflight = {"Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"}
+    r = client.options("/chat", headers={"Origin": origin, **preflight})
+    assert (r.headers.get("access-control-allow-origin") == origin) is allowed

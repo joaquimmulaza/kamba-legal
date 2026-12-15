@@ -58,6 +58,11 @@ DEFAULT_ALLOWED_ORIGINS = (
 ALLOWED_ORIGINS = [
     o.strip() for o in os.getenv("ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS).split(",") if o.strip()
 ]
+# Canais de pré-visualização do Firebase (ex.: kamba-legal-v2--teste-ab12cd34.web.app).
+# Só o dono do projeto Firebase consegue criar estes endereços. Vazio desliga.
+ALLOWED_ORIGIN_REGEX = os.getenv(
+    "ALLOWED_ORIGIN_REGEX", r"https://kamba-legal-v2--[a-z0-9-]+\.web\.app"
+) or None
 
 client = genai.Client(api_key=api_key)
 
@@ -91,6 +96,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=ALLOWED_ORIGIN_REGEX,
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],

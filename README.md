@@ -168,6 +168,8 @@ GEMINI_API_KEY="a-sua-chave-aqui"
 # Sites que podem chamar a API, separados por vírgulas
 # (https://kamba-legal-v2.web.app, https://kamba-legal-v2.firebaseapp.com, http://localhost:5173)
 ALLOWED_ORIGINS="https://kamba-legal-v2.web.app,http://localhost:5173"
+# Expressão regular para os canais de pré-visualização do Firebase; vazio desliga
+ALLOWED_ORIGIN_REGEX="https://kamba-legal-v2--[a-z0-9-]+\.web\.app"
 # Modelo do Gemini (gemini-2.5-flash-lite)
 GEMINI_MODEL=gemini-2.5-flash-lite
 # Segundos à espera do Gemini antes de desistir (45)
@@ -252,25 +254,39 @@ O deploy continua manual (ver abaixo).
 
 ### Backend — Google Cloud Run
 
-O backend é containerizado com Docker e alojado no **Google Cloud Run** (região `us-central1`).
+O backend é containerizado com Docker (utilizador sem privilégios, `uvicorn` em forma exec) e alojado no **Google Cloud Run** (região `us-central1`). A imagem vai para o **Artifact Registry** e a chave do Gemini fica no **Secret Manager**, nunca na linha de comandos nem nas variáveis visíveis do serviço.
+
+Preparação, uma só vez por projeto do Google Cloud (os comandos estão também no topo do script):
+
+```bash
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
+  cloudbuild.googleapis.com secretmanager.googleapis.com
+gcloud artifacts repositories create kamba-legal --repository-format=docker --location=us-central1
+printf '%s' 'A_TUA_CHAVE' | gcloud secrets create gemini-api-key --data-file=-
+gcloud secrets add-iam-policy-binding gemini-api-key \
+  --member="serviceAccount:NUMERO_DO_PROJETO-compute@developer.gserviceaccount.com" \
+  --role="roles/secretmanager.secretAccessor"
+```
+
+Cada publicação:
 
 ```bash
 # Dentro de kamba-legal-backend/
-
-# 1. Fazer build da imagem Docker
-docker build -t kamba-legal-backend .
-
-# 2. Fazer tag e push para o Google Container Registry (ou Artifact Registry)
-gcloud builds submit --tag gcr.io/SEU_PROJECTO_ID/kamba-legal-backend
-
-# 3. Deploy no Cloud Run
-gcloud run deploy kamba-legal-backend-service \
-  --image gcr.io/SEU_PROJECTO_ID/kamba-legal-backend \
-  --platform managed \
-  --region us-central1 \
-  --allow-unauthenticated \
-  --set-env-vars GEMINI_API_KEY=a-sua-chave-aqui
+PROJECT_ID=o-teu-projeto ./deploy/deploy-backend.sh
 ```
+
+O script constrói a imagem com o Cloud Build, publica o serviço e chama `GET /` no fim. Por omissão usa:
+
+| Opção | Valor | Porquê |
+|---|---|---|
+| `--max-instances` | 3 (`MAX_INSTANCES`) | Teto de custo: o limite por IP vale por instância |
+| `--min-instances` | 0 | Sem custo quando ninguém usa |
+| `--concurrency` | 40 | Cada pedido passa quase todo o tempo à espera do Gemini |
+| `--memory` / `--cpu` | 512Mi / 1 | Chega para FastAPI + SDK do Gemini |
+| `--timeout` | 60 s | O backend desiste do Gemini aos 45 s |
+| `ALLOWED_ORIGINS` | os dois domínios do Firebase | CORS só para o frontend de produção |
+
+Para trocar a chave: `printf '%s' 'NOVA_CHAVE' | gcloud secrets versions add gemini-api-key --data-file=-` e voltar a correr o script.
 
 URL de produção do backend:
 ```
@@ -279,7 +295,9 @@ https://kamba-legal-backend-service-905657733997.us-central1.run.app
 
 ### Frontend — Firebase Hosting
 
-O frontend é alojado no **Firebase Hosting** sob o projecto `kamba-legal-v2`.
+O frontend é alojado no **Firebase Hosting** sob o projecto `kamba-legal-v2`. O `firebase.json` envia cabeçalhos de segurança (CSP, HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`) e cache longa para os ficheiros em `/assets`.
+
+> Se o URL do backend mudar, atualize também o `connect-src` da CSP em `firebase.json`, senão o browser bloqueia as perguntas.
 
 ```bash
 # Dentro de kamba-legal-frontend/
@@ -290,8 +308,12 @@ npm run build
 # 2. Login no Firebase (apenas primeira vez)
 firebase login
 
-# 3. Deploy
-firebase deploy
+# 3. Testar primeiro num canal de pré-visualização (URL temporário, expira em 7 dias;
+#    o backend aceita estes endereços por omissão)
+firebase hosting:channel:deploy teste --expires 7d
+
+# 4. Publicar em produção
+firebase deploy --only hosting
 ```
 
 URL de produção do frontend:
@@ -356,7 +378,8 @@ kamba-legal/
 ├── kamba-legal-backend/
 │   ├── main.py                  # Ponto de entrada da API FastAPI
 │   ├── requirements.txt         # Dependências Python
-│   ├── Dockerfile               # Configuração de containerização
+│   ├── Dockerfile               # Contentor (utilizador sem privilégios)
+│   ├── deploy/deploy-backend.sh # Publicação no Cloud Run
 │   ├── .env                     # Variáveis de ambiente (não versionado)
 │   ├── .dockerignore
 │   └── .gitignore
